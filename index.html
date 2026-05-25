@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>HTML5 - 2048 Game</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #faf8ef;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        h1 {
+            color: #776e65;
+            margin-bottom: 10px;
+        }
+        .score-container {
+            background-color: #bbada0;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 3px;
+            font-weight: bold;
+            font-size: 20px;
+            margin-bottom: 20px;
+        }
+        #game-board {
+            width: 340px;
+            height: 340px;
+            background-color: #bbada0;
+            border-radius: 6px;
+            padding: 10px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-gap: 10px;
+            box-sizing: border-box;
+        }
+        .cell {
+            background-color: rgba(238, 228, 218, 0.35);
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #776e65;
+            transition: all 0.1s ease;
+        }
+        /* 数字ごとの背景色・文字色設定 */
+        .cell[data-value="2"]    { background-color: #eee4da; }
+        .cell[data-value="4"]    { background-color: #ede0c8; }
+        .cell[data-value="8"]    { background-color: #f2b179; color: #f9f6f2; }
+        .cell[data-value="16"]   { background-color: #f59563; color: #f9f6f2; }
+        .cell[data-value="32"]   { background-color: #f67c5f; color: #f9f6f2; }
+        .cell[data-value="64"]   { background-color: #f65e3b; color: #f9f6f2; }
+        .cell[data-value="128"]  { background-color: #edcf72; color: #f9f6f2; font-size: 20px; }
+        .cell[data-value="256"]  { background-color: #edcc61; color: #f9f6f2; font-size: 20px; }
+        .cell[data-value="512"]  { background-color: #edc850; color: #f9f6f2; font-size: 20px; }
+        .cell[data-value="1024"] { background-color: #edc53f; color: #f9f6f2; font-size: 16px; }
+        .cell[data-value="2048"] { background-color: #edc22e; color: #f9f6f2; font-size: 16px; }
+    </style>
+</head>
+<body>
+
+    <h1>2048</h1>
+    <div class="score-container">SCORE: <span id="score">0</span></div>
+    <div id="game-board"></div>
+
+<script>
+const SIZE = 4;
+let board = Array(SIZE).fill().map(() => Array(SIZE).fill(0));
+let score = 0;
+
+const boardElement = document.getElementById('game-board');
+const scoreElement = document.getElementById('score');
+
+// 画面の初期描画（16個のマス目を作成）
+function createBoard() {
+    boardElement.innerHTML = '';
+    for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+            const cell = document.createElement('div');
+            cell.classList.add('cell');
+            cell.id = `cell-${r}-${c}`;
+            boardElement.appendChild(cell);
+        }
+    }
+}
+
+// データの状態を画面に反映
+function draw() {
+    for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+            const cell = document.getElementById(`cell-${r}-${c}`);
+            const val = board[r][c];
+            cell.textContent = val === 0 ? '' : val;
+            cell.setAttribute('data-value', val);
+        }
+    }
+    scoreElement.textContent = score;
+}
+
+// 空きマスに「2」か「4」をランダムに配置
+function spawn() {
+    let emptyCells = [];
+    for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+            if (board[r][c] === 0) emptyCells.push({r, c});
+        }
+    }
+    if (emptyCells.length > 0) {
+        let {r, c} = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+        board[r][c] = Math.random() < 0.9 ? 2 : 4;
+    }
+}
+
+// 左方向への移動ロジック
+function slideLeft(row) {
+    let arr = row.filter(val => val !== 0);
+    for (let i = 0; i < arr.length - 1; i++) {
+        if (arr[i] === arr[i + 1]) {
+            arr[i] *= 2;
+            score += arr[i];
+            arr[i + 1] = 0;
+            i++; // 合流した次はスキップ
+        }
+    }
+    arr = arr.filter(val => val !== 0);
+    while (arr.length < SIZE) arr.push(0);
+    return arr;
+}
+
+function moveLeft() {
+    let changed = false;
+    for (let r = 0; r < SIZE; r++) {
+        let origin = [...board[r]];
+        board[r] = slideLeft(board[r]);
+        if (origin.join(',') !== board[r].join(',')) changed = true;
+    }
+    return changed;
+}
+
+// 盤面を時計回りに90度回転
+function rotate() {
+    let newData = Array(SIZE).fill().map(() => Array(SIZE).fill(0));
+    for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+            newData[c][SIZE - 1 - r] = board[r][c];
+        }
+    }
+    board = newData;
+}
+
+// 各方向への移動（回転を利用して共通化）
+function moveUp() {
+    rotate(); rotate(); rotate();
+    let moved = moveLeft();
+    rotate();
+    return moved;
+}
+function moveRight() {
+    rotate(); rotate();
+    let moved = moveLeft();
+    rotate(); rotate();
+    return moved;
+}
+function moveDown() {
+    rotate();
+    let moved = moveLeft();
+    rotate(); rotate(); rotate();
+    return moved;
+}
+
+// ゲームオーバー判定
+function isGameOver() {
+    for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+            if (board[r][c] === 0) return false;
+            if (r < SIZE - 1 && board[r][c] === board[r + 1][c]) return false;
+            if (c < SIZE - 1 && board[r][c] === board[r][c + 1]) return false;
+        }
+    }
+    return true;
+}
+
+// キーボードイベントの監視
+window.addEventListener('keydown', (e) => {
+    let moved = false;
+    if (e.key === 'ArrowLeft')  moved = moveLeft();
+    if (e.key === 'ArrowRight') moved = moveRight();
+    if (e.key === 'ArrowUp')    moved = moveUp();
+    if (e.key === 'ArrowDown')  moved = moveDown();
+
+    if (moved) {
+        spawn();
+        draw();
+        if (isGameOver()) {
+            setTimeout(() => alert(`ゲームオーバー！ スコア: ${score}`), 100);
+        }
+    }
+});
+
+// ゲームの初期化・起動
+createBoard();
+spawn();
+spawn();
+draw();
+</script>
+</body>
+</html>
